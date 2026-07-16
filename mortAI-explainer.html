@@ -1,0 +1,1312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MortgageLens AI — How the System Works</title>
+<meta name="description" content="An interactive walkthrough of MortgageLens AI: how a Hebrew bank mortgage offer travels from a Google Drive folder to a ranked, stress-tested comparison." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================ TOKENS ============================ */
+:root{
+  --ink:#080b10; --ink2:#0b1017; --panel:#0f1721; --panel2:#131e2a; --panelhi:#182636;
+  --line:#1c2a38; --line2:#2a3c4e; --line3:#38506690;
+  --text:#e9eff5; --muted:#93a6ba; --faint:#61748a;
+  --teal:#3ad9b6; --teal-d:#1c9c81; --teal-glow:#3ad9b64d;
+  --amber:#f2ab48; --amber-d:#c07e1f;
+  --emerald:#54d484; --coral:#ff7d6b; --sky:#63b3ff;
+  /* track palette */
+  --t-prime:#f2ab48; --t-fixed:#54d484; --t-fixedcpi:#63b3ff; --t-varcpi:#c58bff;
+  --radius:16px; --radius-s:10px;
+  --maxw:1120px;
+  --shadow:0 24px 60px -30px #000c, 0 2px 0 0 #ffffff08 inset;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --disp:'Space Grotesk',system-ui,sans-serif;
+  --body:'Public Sans',system-ui,-apple-system,Segoe UI,sans-serif;
+  --he:'Heebo','Public Sans',sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--ink); color:var(--text);
+  font-family:var(--body); font-size:16px; line-height:1.6; letter-spacing:.1px;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+body::before{ /* atmosphere */
+  content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background:
+    radial-gradient(1200px 620px at 78% -8%, #123 0%, transparent 60%),
+    radial-gradient(900px 520px at 6% 4%, #0e2a26 0%, transparent 55%),
+    linear-gradient(180deg,#080b10 0%, #090d13 100%);
+}
+body::after{ /* fine grid */
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+  background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);
+  background-size:64px 64px; mask-image:radial-gradient(120% 80% at 50% 0%, #000 30%, transparent 100%);
+}
+a{color:inherit}
+h1,h2,h3,h4{font-family:var(--disp); font-weight:700; letter-spacing:-.02em; line-height:1.08; margin:0}
+.he{font-family:var(--he); direction:rtl; unicode-bidi:isolate}
+.mono{font-family:var(--mono)}
+::selection{background:var(--teal-glow); color:#fff}
+
+/* ============================ LAYOUT ============================ */
+.wrap{max-width:var(--maxw); margin:0 auto; padding:0 28px}
+section{padding:92px 0; position:relative}
+.eyebrow{
+  font-family:var(--mono); font-size:12px; letter-spacing:.32em; text-transform:uppercase;
+  color:var(--teal); display:flex; align-items:center; gap:12px; margin-bottom:18px; font-weight:500;
+}
+.eyebrow::before{content:""; width:26px; height:1px; background:linear-gradient(90deg,var(--teal),transparent)}
+.eyebrow .num{color:var(--faint)}
+.sec-head{max-width:720px; margin-bottom:44px}
+.sec-head h2{font-size:clamp(28px,4.4vw,44px)}
+.sec-head p{color:var(--muted); font-size:17px; margin-top:16px}
+
+/* reveal */
+.reveal{opacity:0; transform:translateY(22px); transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1; transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+
+/* ============================ NAV ============================ */
+.topbar{
+  position:fixed; top:0; left:0; right:0; z-index:50; height:60px;
+  display:flex; align-items:center; backdrop-filter:blur(14px);
+  background:linear-gradient(180deg,#080b10e6,#080b1099); border-bottom:1px solid var(--line);
+}
+.topbar .wrap{display:flex; align-items:center; justify-content:space-between; width:100%}
+.brand{display:flex; align-items:center; gap:11px; font-family:var(--disp); font-weight:700; letter-spacing:-.01em}
+.brand .logo{width:26px;height:26px;flex:0 0 auto}
+.brand small{color:var(--faint); font-weight:500; font-family:var(--mono); font-size:11px; letter-spacing:.12em}
+.topnav{display:flex; gap:26px; font-size:13.5px; color:var(--muted)}
+.topnav a{text-decoration:none; transition:color .2s; position:relative}
+.topnav a:hover{color:var(--text)}
+.topnav a.active{color:var(--teal)}
+@media(max-width:860px){.topnav{display:none}}
+
+/* dot nav */
+.dotnav{position:fixed; right:22px; top:50%; transform:translateY(-50%); z-index:40; display:flex; flex-direction:column; gap:14px}
+.dotnav button{width:9px;height:9px;border-radius:50%; border:1px solid var(--line2); background:transparent; cursor:pointer; padding:0; transition:all .25s; position:relative}
+.dotnav button:hover{border-color:var(--teal)}
+.dotnav button.active{background:var(--teal); border-color:var(--teal); box-shadow:0 0 12px var(--teal-glow)}
+.dotnav button span{position:absolute; right:18px; top:50%; transform:translateY(-50%); white-space:nowrap; font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; color:var(--muted); background:var(--panel2); border:1px solid var(--line); padding:3px 8px; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .2s}
+.dotnav button:hover span{opacity:1}
+@media(max-width:1300px){.dotnav{display:none}}
+
+/* ============================ HERO ============================ */
+.hero{padding:150px 0 70px; position:relative}
+.hero-grid{display:grid; grid-template-columns:1.15fr .85fr; gap:48px; align-items:center}
+@media(max-width:900px){.hero-grid{grid-template-columns:1fr; gap:36px}}
+.tag{display:inline-flex; align-items:center; gap:9px; font-family:var(--mono); font-size:12px; letter-spacing:.14em; color:var(--muted);
+  border:1px solid var(--line2); background:#0e1620; padding:7px 14px; border-radius:999px; margin-bottom:26px}
+.tag b{color:var(--teal); font-weight:500}
+.dot-live{width:7px;height:7px;border-radius:50%; background:var(--teal); box-shadow:0 0 0 0 var(--teal-glow); animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--teal-glow)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.hero h1{font-size:clamp(38px,6.6vw,74px); line-height:1.0}
+.hero h1 .grad{background:linear-gradient(100deg,var(--teal) 0%, var(--sky) 60%, var(--t-varcpi) 100%); -webkit-background-clip:text; background-clip:text; color:transparent}
+.hero .lede{font-size:19px; color:var(--muted); margin-top:24px; max-width:560px}
+.hero .lede b{color:var(--text); font-weight:600}
+.cta-row{display:flex; gap:14px; flex-wrap:wrap; margin-top:34px}
+.btn{font-family:var(--disp); font-weight:600; font-size:15px; letter-spacing:-.01em; padding:13px 22px; border-radius:12px; border:1px solid transparent; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:10px; transition:transform .15s, box-shadow .2s, background .2s}
+.btn.primary{background:linear-gradient(180deg,#45e6c2,#22b394); color:#04120e; box-shadow:0 10px 30px -12px var(--teal-glow)}
+.btn.primary:hover{transform:translateY(-2px)}
+.btn.ghost{background:#0e1620; border-color:var(--line2); color:var(--text)}
+.btn.ghost:hover{border-color:var(--teal); color:var(--teal)}
+.hero-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:1px; margin-top:52px; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--line)}
+.hstat{background:var(--panel); padding:20px 18px}
+.hstat .v{font-family:var(--disp); font-weight:700; font-size:30px; color:var(--text); line-height:1}
+.hstat .v small{font-size:15px; color:var(--teal); font-weight:600}
+.hstat .l{font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--faint); text-transform:uppercase; margin-top:9px}
+@media(max-width:640px){.hero-stats{grid-template-columns:repeat(2,1fr)}}
+
+/* hero visual: lens/aperture + orbiting offers */
+.lenswrap{position:relative; aspect-ratio:1; display:grid; place-items:center}
+.lenswrap svg{width:100%; height:auto; overflow:visible}
+.orbit{transform-origin:center; animation:spin 44s linear infinite}
+.orbit.rev{animation-direction:reverse; animation-duration:64s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chip-he{fill:#0e1620; stroke:var(--line2)}
+.blade{fill:none; stroke-width:2; opacity:.9}
+
+/* ============================ CARDS / PANELS ============================ */
+.panel{background:linear-gradient(180deg,var(--panel),var(--ink2)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:24px; transition:border-color .25s, transform .25s}
+.card:hover{border-color:var(--line2)}
+.kpill{display:inline-flex; align-items:center; gap:7px; font-family:var(--mono); font-size:11.5px; letter-spacing:.06em; padding:5px 10px; border-radius:999px; border:1px solid var(--line2); color:var(--muted); background:#0d151e}
+.badge{display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:11px; padding:3px 9px; border-radius:6px; font-weight:500}
+
+/* problem grid */
+.prob-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
+@media(max-width:820px){.prob-grid{grid-template-columns:1fr}}
+.prob-grid .card .ic{font-size:22px; margin-bottom:12px; display:block}
+.prob-grid h3{font-size:19px; margin-bottom:8px}
+.prob-grid p{color:var(--muted); font-size:15px; margin:0}
+.tmix{margin-top:40px; border:1px solid var(--line); border-radius:14px; overflow:hidden}
+.tmix-head{padding:14px 20px; background:var(--panel2); border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px}
+.tmix-head b{font-family:var(--disp)}
+.tmix-body{display:grid; grid-template-columns:repeat(4,1fr)}
+@media(max-width:820px){.tmix-body{grid-template-columns:repeat(2,1fr)}}
+.tcell{padding:20px; border-right:1px solid var(--line); border-top:1px solid transparent}
+.tcell:last-child{border-right:none}
+.tcell .tk{width:34px;height:4px;border-radius:2px;margin-bottom:12px}
+.tcell .he{font-size:16px; font-weight:600; margin-bottom:2px}
+.tcell .en{font-family:var(--mono); font-size:11.5px; color:var(--faint); letter-spacing:.04em}
+.tcell .meta{margin-top:10px; font-size:13px; color:var(--muted)}
+
+/* ============================ PIPELINE ============================ */
+.pipe-shell{position:relative}
+.pipe-track{position:relative; display:grid; grid-template-columns:repeat(7,1fr); gap:10px; margin-bottom:8px}
+@media(max-width:960px){.pipe-track{grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:minmax(150px,1fr); overflow-x:auto; padding-bottom:14px; scroll-snap-type:x mandatory}}
+.stage{position:relative; text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:13px; padding:16px 14px; cursor:pointer; transition:all .28s cubic-bezier(.2,.7,.2,1); scroll-snap-align:start}
+.stage:hover{border-color:var(--line2); transform:translateY(-3px)}
+.stage.active{border-color:var(--teal); background:linear-gradient(180deg,#10201d,#0e1620); box-shadow:0 0 0 1px var(--teal-d), 0 18px 40px -22px var(--teal-glow)}
+.stage .sidx{font-family:var(--mono); font-size:11px; color:var(--faint)}
+.stage.active .sidx{color:var(--teal)}
+.stage .sic{font-size:20px; margin:8px 0 6px}
+.stage .snm{font-family:var(--disp); font-weight:600; font-size:14.5px; line-height:1.15}
+.stage .sfile{font-family:var(--mono); font-size:10.5px; color:var(--faint); margin-top:6px; word-break:break-all}
+.stage .node{position:absolute; right:-5px; top:50%; width:9px;height:9px;border-radius:50%; background:var(--line2); transform:translateY(-50%); z-index:3}
+.stage.active .node{background:var(--teal); box-shadow:0 0 10px var(--teal)}
+/* flow line + token */
+.flowline{position:relative; height:2px; margin:2px 6px 26px; background:var(--line); border-radius:2px; overflow:visible}
+.flowline .fill{position:absolute; left:0; top:0; height:100%; width:0; background:linear-gradient(90deg,var(--teal),var(--sky)); border-radius:2px; transition:width .5s}
+.token{position:absolute; top:50%; left:0; width:14px;height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:var(--teal); box-shadow:0 0 0 4px #3ad9b633, 0 0 16px var(--teal); transition:left .55s cubic-bezier(.5,.1,.2,1); z-index:4}
+.token::after{content:""; position:absolute; inset:3px; border-radius:50%; background:#eafffb}
+@media(max-width:960px){.flowline{display:none}}
+.pipe-detail{margin-top:6px; display:grid; grid-template-columns:1.1fr .9fr; gap:22px; align-items:start}
+@media(max-width:820px){.pipe-detail{grid-template-columns:1fr}}
+.pd-main h3{font-size:23px; display:flex; align-items:center; gap:12px}
+.pd-main h3 .tagn{font-family:var(--mono); font-size:12px; color:var(--teal); border:1px solid var(--teal-d); padding:3px 8px; border-radius:6px}
+.pd-main p{color:var(--muted); margin:14px 0 0}
+.pd-main .why{margin-top:16px; padding:14px 16px; border-left:2px solid var(--amber); background:#1a140b66; border-radius:0 10px 10px 0; font-size:14.5px; color:#f4d8a8}
+.pd-side{background:#0a0f16; border:1px solid var(--line); border-radius:12px; overflow:hidden}
+.pd-side .h{font-family:var(--mono); font-size:11px; letter-spacing:.1em; color:var(--faint); padding:11px 15px; border-bottom:1px solid var(--line); background:var(--panel); text-transform:uppercase; display:flex; justify-content:space-between}
+.pd-side pre{margin:0; padding:15px; font-family:var(--mono); font-size:12.4px; line-height:1.65; color:#cfe1f0; overflow-x:auto}
+.pd-side .cmt{color:#5f7185}
+.pd-side .kw{color:var(--t-varcpi)} .pd-side .fn{color:var(--teal)} .pd-side .str{color:var(--amber)} .pd-side .num{color:var(--sky)}
+.stack-row{display:flex; gap:8px; flex-wrap:wrap; padding:14px 15px; border-top:1px solid var(--line)}
+.playbar{display:flex; align-items:center; gap:14px; margin:22px 0 30px}
+.playbar .btn{padding:9px 16px; font-size:13.5px}
+.playbar .prog{flex:1; font-family:var(--mono); font-size:12px; color:var(--faint)}
+
+/* ============================ PARSER DEMO ============================ */
+.parser-grid{display:grid; grid-template-columns:1fr 1fr; gap:22px; align-items:stretch}
+@media(max-width:860px){.parser-grid{grid-template-columns:1fr}}
+.doc{background:#0a0f16; border:1px solid var(--line); border-radius:12px; display:flex; flex-direction:column; min-height:420px}
+.doc .h{display:flex; align-items:center; justify-content:space-between; padding:12px 15px; border-bottom:1px solid var(--line); background:var(--panel)}
+.doc .h .fname{font-family:var(--mono); font-size:12px; color:var(--muted); display:flex; align-items:center; gap:8px}
+.doc-body{padding:18px 20px; direction:rtl; font-family:var(--he); font-size:14px; line-height:2.05; color:#c7d6e4; flex:1; overflow:auto}
+.doc-body .hl{border-radius:4px; padding:1px 4px; margin:0 -1px; transition:background .3s; position:relative}
+.hl.on{background:#3ad9b628; box-shadow:inset 0 0 0 1px #3ad9b655}
+.hl.on.f-prime{background:#f2ab4826; box-shadow:inset 0 0 0 1px #f2ab4855}
+.hl.on.f-track{background:#63b3ff22; box-shadow:inset 0 0 0 1px #63b3ff55}
+.extract{background:var(--panel); border:1px solid var(--line); border-radius:12px; display:flex; flex-direction:column}
+.extract .h{padding:12px 15px; border-bottom:1px solid var(--line); font-family:var(--mono); font-size:11px; letter-spacing:.1em; color:var(--faint); text-transform:uppercase; display:flex; justify-content:space-between; align-items:center}
+.ex-body{padding:8px; display:flex; flex-direction:column; gap:1px; background:var(--line); border-radius:0 0 12px 12px; overflow:hidden}
+.field{background:var(--panel); padding:11px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; opacity:0; transform:translateX(10px); transition:all .4s}
+.field.show{opacity:1; transform:none}
+.field .k{font-family:var(--mono); font-size:11.5px; color:var(--faint); letter-spacing:.03em}
+.field .val{font-weight:600; font-size:14.5px; text-align:right}
+.field .val.num{font-family:var(--mono); color:var(--teal)}
+.field .val.null{color:var(--coral); font-family:var(--mono); font-size:12px; opacity:.85}
+.tracks-out{display:flex; flex-direction:column; gap:8px; padding:12px 14px; background:var(--panel)}
+.trk{display:flex; align-items:center; gap:10px; padding:9px 11px; border:1px solid var(--line); border-radius:9px; background:#0b111a; opacity:0; transform:translateY(8px); transition:all .45s}
+.trk.show{opacity:1; transform:none}
+.trk .tk{width:4px; height:30px; border-radius:2px; flex:0 0 auto}
+.trk .tinfo{flex:1; min-width:0}
+.trk .tinfo .tt{font-size:13px; font-weight:600}
+.trk .tinfo .ts{font-family:var(--mono); font-size:10.5px; color:var(--faint)}
+.trk .tnums{font-family:var(--mono); font-size:12px; color:var(--muted); text-align:right; white-space:nowrap}
+.trk .tnums b{color:var(--teal)}
+.parser-ctl{display:flex; gap:12px; align-items:center; margin-bottom:22px; flex-wrap:wrap}
+.seg{display:inline-flex; border:1px solid var(--line2); border-radius:10px; overflow:hidden}
+.seg button{background:#0d151e; border:none; color:var(--muted); font-family:var(--mono); font-size:12.5px; padding:9px 15px; cursor:pointer; transition:all .2s}
+.seg button.on{background:var(--teal); color:#04120e; font-weight:600}
+
+/* ============================ ENGINE CALCULATOR ============================ */
+.eng-grid{display:grid; grid-template-columns:1fr 1.1fr; gap:24px; align-items:start}
+@media(max-width:900px){.eng-grid{grid-template-columns:1fr}}
+.eng-ctrls{display:flex; flex-direction:column; gap:16px}
+.trk-ctrl{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px}
+.trk-ctrl .tch{display:flex; align-items:center; gap:10px; margin-bottom:14px}
+.trk-ctrl .tch .tk{width:12px;height:12px;border-radius:3px}
+.trk-ctrl .tch .he{font-size:14px; font-weight:600}
+.trk-ctrl .tch .en{font-family:var(--mono); font-size:10.5px; color:var(--faint)}
+.trk-ctrl .tch .cpi{margin-left:auto; font-family:var(--mono); font-size:10px; letter-spacing:.06em; padding:3px 7px; border-radius:5px; border:1px solid var(--line2); color:var(--muted)}
+.trk-ctrl .tch .cpi.on{color:var(--sky); border-color:#63b3ff66; background:#63b3ff14}
+.sld{display:grid; grid-template-columns:64px 1fr 74px; gap:12px; align-items:center; margin:9px 0}
+.sld label{font-family:var(--mono); font-size:11px; color:var(--faint)}
+.sld output{font-family:var(--mono); font-size:12.5px; color:var(--text); text-align:right; font-weight:500}
+input[type=range]{-webkit-appearance:none; appearance:none; height:4px; border-radius:3px; background:var(--line2); outline:none; cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:16px;height:16px;border-radius:50%; background:var(--teal); border:2px solid #04120e; box-shadow:0 0 0 3px var(--teal-glow); cursor:pointer}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%; background:var(--teal); border:2px solid #04120e; cursor:pointer}
+.eng-out{background:linear-gradient(180deg,var(--panel2),var(--ink2)); border:1px solid var(--line2); border-radius:14px; padding:22px; position:sticky; top:78px}
+.eng-out .row{display:flex; align-items:baseline; justify-content:space-between; padding:12px 0; border-bottom:1px dashed var(--line)}
+.eng-out .row:last-of-type{border-bottom:none}
+.eng-out .row .k{color:var(--muted); font-size:14px}
+.eng-out .row .v{font-family:var(--disp); font-weight:700; font-size:22px}
+.eng-out .big .v{font-size:34px; color:var(--teal)}
+.stress-head{display:flex; align-items:center; justify-content:space-between; margin:20px 0 4px}
+.stress-head .st{font-family:var(--mono); font-size:11px; letter-spacing:.1em; color:var(--faint); text-transform:uppercase}
+.cpi-ctl{display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:12px; color:var(--muted)}
+.cpi-ctl input{width:120px}
+.chart-box{margin-top:6px; background:#0a0f16; border:1px solid var(--line); border-radius:10px; padding:12px 6px 4px}
+.chart-legend{display:flex; gap:16px; justify-content:center; margin-top:6px; font-family:var(--mono); font-size:11px; color:var(--muted)}
+.chart-legend span{display:inline-flex; align-items:center; gap:6px}
+.chart-legend i{width:14px;height:3px;border-radius:2px; display:inline-block}
+.leap{margin-top:14px; text-align:center; font-size:13.5px; color:var(--muted)}
+.leap b{color:var(--amber); font-family:var(--disp); font-size:16px}
+.formula{margin-top:22px; background:#0a0f16; border:1px solid var(--line); border-radius:10px; padding:16px 18px; font-family:var(--mono); font-size:13px; color:#bcd; overflow-x:auto}
+.formula .var{color:var(--teal)} .formula .op{color:var(--amber)}
+
+/* ============================ COMPARISON (real data) ============================ */
+.cmp-ctl{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:24px}
+.client-btn{background:#0d151e; border:1px solid var(--line2); border-radius:10px; padding:10px 15px; cursor:pointer; color:var(--muted); transition:all .2s; text-align:left; display:flex; flex-direction:column; gap:2px}
+.client-btn:hover{border-color:var(--teal)}
+.client-btn.on{border-color:var(--teal); background:#10201d; color:var(--text)}
+.client-btn .cn{font-family:var(--he); font-size:15px; font-weight:600}
+.client-btn .cm{font-family:var(--mono); font-size:10.5px; color:var(--faint)}
+.cmp-wrap{display:grid; grid-template-columns:1fr; gap:20px}
+.cmp-table{width:100%; border-collapse:collapse; border:1px solid var(--line); border-radius:14px; overflow:hidden}
+.cmp-table th,.cmp-table td{padding:14px 16px; text-align:right; border-bottom:1px solid var(--line); font-size:14.5px}
+.cmp-table thead th{background:var(--panel2); font-family:var(--disp); font-weight:600; font-size:14px; position:relative}
+.cmp-table thead th.metric{text-align:left; color:var(--faint); font-family:var(--mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; font-weight:500}
+.cmp-table tbody th{text-align:left; color:var(--muted); font-weight:500; font-family:var(--mono); font-size:12px; letter-spacing:.03em; background:#0c121a}
+.cmp-table td{font-family:var(--mono); color:var(--text)}
+.cmp-table td.best{color:var(--emerald); font-weight:700; position:relative; background:#12241a}
+.cmp-table td.best::after{content:"BEST"; position:absolute; top:4px; right:6px; font-size:8px; letter-spacing:.1em; color:var(--emerald); opacity:.7}
+.bank-h{display:flex; flex-direction:column; gap:3px}
+.bank-h .en{font-family:var(--mono); font-size:11px; color:var(--faint)}
+.savebar{display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:18px 22px; border:1px solid var(--emerald); border-radius:14px; background:linear-gradient(90deg,#10241a,#0d1720)}
+.savebar .big{font-family:var(--disp); font-weight:700; font-size:28px; color:var(--emerald)}
+.savebar .txt{color:var(--muted); font-size:14.5px}
+.savebar .txt b{color:var(--text)}
+.offer-cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin-top:4px}
+.ocard{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px}
+.ocard.win{border-color:var(--emerald); box-shadow:0 0 0 1px var(--teal-d)}
+.ocard .oh{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px}
+.ocard .oh .bn{font-family:var(--he); font-weight:700; font-size:15px}
+.ocard .oh .win-tag{font-family:var(--mono); font-size:9.5px; color:var(--emerald); border:1px solid var(--emerald); padding:2px 6px; border-radius:5px}
+.ocard .obars{display:flex; height:8px; border-radius:5px; overflow:hidden; margin:12px 0}
+.ocard .obars i{display:block; height:100%}
+.ocard .ol{display:flex; justify-content:space-between; font-family:var(--mono); font-size:11px; color:var(--muted); padding:4px 0; border-top:1px solid var(--line)}
+.ocard .ol b{color:var(--text)}
+
+/* ============================ ARCHITECTURE ============================ */
+.arch{display:flex; flex-direction:column; gap:14px}
+.layer{display:grid; grid-template-columns:150px 1fr; gap:20px; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:13px; padding:18px 20px; transition:border-color .25s}
+.layer:hover{border-color:var(--line2)}
+.layer.legacy{opacity:.72; border-style:dashed}
+@media(max-width:720px){.layer{grid-template-columns:1fr; gap:12px}}
+.layer .lname{font-family:var(--disp); font-weight:700; font-size:16px}
+.layer .lname .sub{font-family:var(--mono); font-size:10.5px; color:var(--faint); font-weight:400; letter-spacing:.06em; margin-top:4px; display:block}
+.layer .comps{display:flex; gap:9px; flex-wrap:wrap}
+.comp{font-family:var(--mono); font-size:12px; padding:7px 12px; border-radius:8px; border:1px solid var(--line2); background:#0c141d; color:var(--muted); display:flex; align-items:center; gap:7px}
+.comp .d{width:7px;height:7px;border-radius:50%}
+.arch-note{margin-top:8px; font-size:13.5px; color:var(--faint); display:flex; gap:9px; align-items:flex-start}
+.arch-note::before{content:"↳"; color:var(--amber)}
+
+/* ============================ TIMELINE ============================ */
+.acts{display:grid; grid-template-columns:1fr 1fr; gap:22px}
+@media(max-width:820px){.acts{grid-template-columns:1fr}}
+.act{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:24px; position:relative; overflow:hidden}
+.act::before{content:""; position:absolute; top:0; left:0; right:0; height:3px}
+.act.a1::before{background:linear-gradient(90deg,var(--amber),transparent)}
+.act.a2::before{background:linear-gradient(90deg,var(--teal),var(--sky))}
+.act .ah{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:4px}
+.act .ah .an{font-family:var(--mono); font-size:11px; letter-spacing:.14em; color:var(--faint); text-transform:uppercase}
+.act .ah .ad{font-family:var(--mono); font-size:12px; color:var(--muted)}
+.act h3{font-size:21px; margin:2px 0 6px}
+.act .as{color:var(--muted); font-size:14px; margin-bottom:18px}
+.commits{display:flex; flex-direction:column; gap:2px; max-height:340px; overflow:auto; margin:0 -6px; padding:0 6px}
+.commit{display:grid; grid-template-columns:16px 1fr; gap:12px; padding:7px 8px; border-radius:8px; cursor:default; transition:background .2s; position:relative}
+.commit:hover{background:#ffffff06}
+.commit .g{position:relative}
+.commit .g .cd{width:9px;height:9px;border-radius:50%; border:2px solid var(--line2); background:var(--ink); position:absolute; left:3px; top:6px; z-index:2}
+.commit .g::before{content:""; position:absolute; left:7px; top:0; bottom:-2px; width:1px; background:var(--line)}
+.commit:last-child .g::before{display:none}
+.commit.feat .cd{border-color:var(--teal)} .commit.fix .cd{border-color:var(--amber)} .commit.pivot .cd{background:var(--coral); border-color:var(--coral); box-shadow:0 0 8px var(--coral)}
+.commit .cx .ct{font-size:13.5px; line-height:1.35}
+.commit .cx .cty{font-family:var(--mono); font-size:10px; letter-spacing:.05em; text-transform:uppercase; margin-right:6px}
+.commit.feat .cty{color:var(--teal)} .commit.fix .cty{color:var(--amber)} .commit.docs .cty{color:var(--sky)} .commit.chore .cty{color:var(--faint)} .commit.test .cty{color:var(--t-varcpi)} .commit.pivot .cty{color:var(--coral)}
+.commit .cx .time{font-family:var(--mono); font-size:10.5px; color:var(--faint)}
+.pivot-note{margin-top:18px; padding:16px 18px; border:1px solid #ff7d6b55; background:#1c0f0d66; border-radius:12px}
+.pivot-note b{color:var(--coral); font-family:var(--disp)}
+.pivot-note p{margin:6px 0 0; font-size:14px; color:#f2c9c2}
+
+/* principles */
+.princ{display:grid; grid-template-columns:repeat(2,1fr); gap:16px}
+@media(max-width:720px){.princ{grid-template-columns:1fr}}
+.pcard{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; position:relative}
+.pcard .pn{font-family:var(--mono); font-size:12px; color:var(--teal); margin-bottom:10px; letter-spacing:.08em}
+.pcard h3{font-size:18px; margin-bottom:8px}
+.pcard p{color:var(--muted); font-size:14.5px; margin:0}
+
+/* stack */
+.stack-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:16px}
+@media(max-width:820px){.stack-grid{grid-template-columns:repeat(2,1fr)}}
+.scol .sh{font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); padding-bottom:10px; margin-bottom:12px; border-bottom:1px solid var(--line)}
+.scol .item{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; font-size:14px}
+.scol .item .nm{font-weight:500}
+.scol .item .vr{font-family:var(--mono); font-size:11.5px; color:var(--teal)}
+.scol .item.dim .nm{color:var(--faint)} .scol .item.dim .vr{color:var(--faint)}
+
+/* ============================ IDENTITY LAYER ============================ */
+.stores{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:26px}
+@media(max-width:820px){.stores{grid-template-columns:1fr}}
+.store{background:var(--panel); border:1px solid var(--line); border-radius:13px; padding:18px}
+.store .sh{display:flex; align-items:center; gap:10px; margin-bottom:10px}
+.store .sh code{font-family:var(--mono); font-size:13.5px; color:var(--text); font-weight:500; margin-inline-end:auto}
+.tag-dur,.tag-view{font-family:var(--mono); font-size:10px; letter-spacing:.06em; padding:3px 8px; border-radius:6px}
+.tag-dur{color:var(--teal); border:1px solid var(--teal-d); background:#10201d}
+.tag-view{color:var(--sky); border:1px solid #2b5573; background:#0e1a26}
+.store p{margin:0; color:var(--muted); font-size:14px}
+.resolver{display:grid; grid-template-columns:.82fr 1.18fr; gap:22px; align-items:start}
+@media(max-width:820px){.resolver{grid-template-columns:1fr}}
+.res-files{display:flex; flex-direction:column; gap:10px}
+.res-file{text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:11px; padding:14px; cursor:pointer; transition:all .22s}
+.res-file:hover{border-color:var(--line2)}
+.res-file.active{border-color:var(--teal); background:#10201d; box-shadow:0 0 0 1px var(--teal-d)}
+.res-file .rf-file{font-family:var(--mono); font-size:12px; color:var(--text); word-break:break-all}
+.res-file .rf-sub{font-size:12px; color:var(--faint); margin-top:5px}
+.res-file .rf-sub .he{color:var(--muted)}
+.res-flow{background:#0a0f16; border:1px solid var(--line); border-radius:13px; padding:20px 22px}
+.rule{display:flex; align-items:flex-start; gap:13px; padding:13px 0; border-bottom:1px dashed var(--line)}
+.rule .rnum{width:24px; height:24px; border-radius:50%; border:1px solid var(--line2); display:grid; place-items:center; font-family:var(--mono); font-size:12px; color:var(--faint); flex:0 0 auto}
+.rule.pass .rnum{border-color:var(--teal); color:#04120e; background:var(--teal); font-weight:700}
+.rule.no{opacity:.85} .rule.dim{opacity:.4}
+.rule .rtxt{flex:1}
+.rule .rtxt .rt{font-size:14px; color:var(--text)}
+.rule .rtxt .rr{font-family:var(--mono); font-size:11.5px; margin-top:4px}
+.rule.pass .rr{color:var(--teal)} .rule.no .rr{color:var(--coral)} .rule.dim .rr{color:var(--faint)}
+.res-land{margin-top:18px; padding:15px 17px; border-radius:11px; display:flex; align-items:center; gap:14px}
+.res-land.customer{border:1px solid var(--emerald); background:#10241a}
+.res-land.tray{border:1px solid var(--amber); background:#1c150a}
+.res-land .ri{font-size:24px}
+.res-land .rl{font-family:var(--disp); font-weight:700; font-size:17px}
+.res-land.customer .rl{color:var(--emerald)} .res-land.tray .rl{color:var(--amber)}
+.res-land .rs{font-size:13px; color:var(--muted); margin-top:2px}
+
+/* footer */
+footer{border-top:1px solid var(--line); padding:56px 0 70px; margin-top:20px}
+.foot-grid{display:flex; justify-content:space-between; gap:30px; flex-wrap:wrap; align-items:flex-start}
+footer .fnote{max-width:520px; color:var(--muted); font-size:14px}
+footer .fnote b{color:var(--text)}
+footer .meta{font-family:var(--mono); font-size:11.5px; color:var(--faint); line-height:1.9}
+.disclaimer{margin-top:30px; font-family:var(--mono); font-size:11px; color:var(--faint); border-top:1px dashed var(--line); padding-top:18px; max-width:760px; line-height:1.7}
+
+/* misc */
+.hebrow{display:inline-flex; gap:6px; align-items:center}
+.count{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<!-- ================= TOP BAR ================= -->
+<div class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" fill="none">
+        <circle cx="20" cy="20" r="18" stroke="#3ad9b6" stroke-width="2"/>
+        <circle cx="20" cy="20" r="8.5" stroke="#63b3ff" stroke-width="2"/>
+        <path d="M26 26L33 33" stroke="#3ad9b6" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="20" cy="20" r="2.4" fill="#3ad9b6"/>
+      </svg>
+      MortgageLens&nbsp;AI <small>· mortAI</small>
+    </div>
+    <nav class="topnav">
+      <a href="#problem">Problem</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#parser">Parser</a>
+      <a href="#engine">Engine</a>
+      <a href="#compare">Compare</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#identity">Identity</a>
+      <a href="#story">Build story</a>
+    </nav>
+  </div>
+</div>
+
+<!-- ================= DOT NAV ================= -->
+<div class="dotnav" id="dotnav"></div>
+
+<div class="wrap">
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="top">
+  <div class="hero-grid">
+    <div class="reveal in">
+      <span class="tag"><span class="dot-live"></span> Built for <b>Israeli mortgage brokers</b> · a One-Person-Unicorn startup</span>
+      <h1>Every bank offer,<br><span class="grad">read, ranked &amp; stress-tested.</span></h1>
+      <p class="lede">MortgageLens AI turns a folder of messy <b>Hebrew</b> bank mortgage offers into one clear, ranked comparison — <b>automatically</b>. Drop a PDF into Google Drive; the system parses the Hebrew, runs the amortization math, stress-tests it against inflation, and shows the broker which offer actually wins.</p>
+      <div class="cta-row">
+        <a href="#pipeline" class="btn primary">Trace an offer through the system <span aria-hidden="true">→</span></a>
+        <a href="#engine" class="btn ghost">Try the financial engine</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hstat"><div class="v count" data-to="5">0</div><div class="l">Real offers ingested</div></div>
+        <div class="hstat"><div class="v count" data-to="4">0</div><div class="l">Israeli banks parsed</div></div>
+        <div class="hstat"><div class="v"><span class="count" data-to="4">0</span></div><div class="l">Mortgage track types</div></div>
+        <div class="hstat"><div class="v"><span class="count" data-to="35">0</span></div><div class="l">Commits · 2 sessions</div></div>
+      </div>
+    </div>
+    <div class="reveal in">
+      <div class="lenswrap">
+        <svg viewBox="-100 -100 200 200" aria-hidden="true">
+          <defs>
+            <radialGradient id="gcore" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#3ad9b6" stop-opacity=".9"/>
+              <stop offset="70%" stop-color="#1c9c81" stop-opacity=".15"/>
+              <stop offset="100%" stop-color="#1c9c81" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="0" cy="0" r="46" fill="url(#gcore)"/>
+          <!-- aperture blades -->
+          <g class="orbit">
+            <g class="blade" stroke="#3ad9b6"><path d="M0 -60 A60 60 0 0 1 52 -30"/></g>
+            <g class="blade" stroke="#63b3ff" transform="rotate(60)"><path d="M0 -60 A60 60 0 0 1 52 -30"/></g>
+            <g class="blade" stroke="#c58bff" transform="rotate(120)"><path d="M0 -60 A60 60 0 0 1 52 -30"/></g>
+            <g class="blade" stroke="#f2ab48" transform="rotate(180)"><path d="M0 -60 A60 60 0 0 1 52 -30"/></g>
+            <g class="blade" stroke="#54d484" transform="rotate(240)"><path d="M0 -60 A60 60 0 0 1 52 -30"/></g>
+            <g class="blade" stroke="#3ad9b6" transform="rotate(300)"><path d="M0 -60 A60 60 0 0 1 52 -30"/></g>
+          </g>
+          <circle cx="0" cy="0" r="60" fill="none" stroke="#1c2a38" stroke-width="1"/>
+          <circle cx="0" cy="0" r="82" fill="none" stroke="#152230" stroke-width="1" stroke-dasharray="2 6"/>
+          <!-- orbiting hebrew offer chips -->
+          <g class="orbit rev" font-family="Heebo, sans-serif">
+            <g transform="translate(0,-82)"><rect class="chip-he" x="-26" y="-11" width="52" height="22" rx="6"/><text x="0" y="4" fill="#93a6ba" font-size="10" text-anchor="middle">פריים</text></g>
+            <g transform="rotate(90) translate(0,-82)"><g transform="rotate(-90)"><rect class="chip-he" x="-30" y="-11" width="60" height="22" rx="6"/><text x="0" y="4" fill="#93a6ba" font-size="9" text-anchor="middle">קבועה צמודה</text></g></g>
+            <g transform="rotate(180) translate(0,-82)"><g transform="rotate(-180)"><rect class="chip-he" x="-28" y="-11" width="56" height="22" rx="6"/><text x="0" y="4" fill="#93a6ba" font-size="9.5" text-anchor="middle">משתנה מדד</text></g></g>
+            <g transform="rotate(270) translate(0,-82)"><g transform="rotate(-270)"><rect class="chip-he" x="-24" y="-11" width="48" height="22" rx="6"/><text x="0" y="4" fill="#93a6ba" font-size="10" text-anchor="middle">מסלול</text></g></g>
+          </g>
+          <text x="0" y="5" fill="#eafffb" font-family="Space Grotesk" font-size="15" font-weight="700" text-anchor="middle">₪</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PROBLEM ================= -->
+<section id="problem">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">01</span> The problem</div>
+    <h2>An Israeli mortgage isn&rsquo;t one number. It&rsquo;s a puzzle.</h2>
+    <p>Every home loan in Israel is a <span class="he">תמהיל</span> (<i>tamhil</i>) — a <b>blend of separate tracks</b> (<span class="he">מסלולים</span>), each with its own interest type, rate, term, and inflation exposure. To compare two banks, a broker must read dense Hebrew PDFs, decode the jargon, and redo the amortization math by hand — for every client, every offer.</p>
+  </div>
+  <div class="prob-grid">
+    <div class="card reveal"><span class="ic">📄</span><h3>Locked in Hebrew PDFs</h3><p>Offers arrive as scanned PDFs and Word docs, right-to-left, with bank-specific layouts and terminology. Nothing is structured.</p></div>
+    <div class="card reveal"><span class="ic">🧩</span><h3>3&ndash;4 tracks per offer</h3><p>Prime, fixed, index-linked, variable — each computed differently. The &ldquo;cheapest rate&rdquo; row rarely wins once you sum 30 years.</p></div>
+    <div class="card reveal"><span class="ic">📈</span><h3>Inflation hides the risk</h3><p>CPI-linked tracks look cheap today and balloon later. Without a stress test, the risky offer can look like the best one.</p></div>
+  </div>
+
+  <div class="tmix reveal">
+    <div class="tmix-head">
+      <b>The four track types the system understands</b>
+      <span class="kpill">mapped from Hebrew → engine constants</span>
+    </div>
+    <div class="tmix-body" id="tmixBody"></div>
+  </div>
+</section>
+
+<!-- ================= PIPELINE ================= -->
+<section id="pipeline">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">02</span> The pipeline · interactive</div>
+    <h2>One offer&rsquo;s journey through the system</h2>
+    <p>Follow a single bank offer from the moment it lands in a Google Drive folder to the moment it&rsquo;s ranked on the broker&rsquo;s dashboard. <b>Click any stage</b> to open it — or press play and watch the packet travel.</p>
+  </div>
+
+  <div class="pipe-shell reveal">
+    <div class="playbar">
+      <button class="btn primary" id="playBtn">▶ Play the flow</button>
+      <div class="prog" id="pipeProg">Stage 1 / 7 — Drive folder</div>
+    </div>
+    <div class="pipe-track" id="pipeTrack"></div>
+    <div class="flowline"><div class="fill" id="flowFill"></div><div class="token" id="token"></div></div>
+    <div class="pipe-detail">
+      <div class="pd-main">
+        <h3 id="pdTitle"></h3>
+        <p id="pdText"></p>
+        <div class="why" id="pdWhy"></div>
+      </div>
+      <div class="pd-side">
+        <div class="h"><span id="pdFile"></span><span id="pdStep"></span></div>
+        <pre id="pdCode"></pre>
+        <div class="stack-row" id="pdStack"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PARSER ================= -->
+<section id="parser">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">03</span> Deep dive · the Hebrew parser</div>
+    <h2>From an unreadable PDF to clean structured data</h2>
+    <p>The parser extracts raw text (<span class="mono">pdfjs-dist</span> for PDF, <span class="mono">mammoth</span> for DOCX), then regex-mines the Hebrew for the bank, the client, the amounts, and every track. <b>Hit “Parse”</b> to watch it lift the fields off the document.</p>
+  </div>
+  <div class="parser-ctl reveal">
+    <div class="seg" id="docSeg">
+      <button class="on" data-doc="0">mortgage&nbsp;exmp2.pdf</button>
+      <button data-doc="1">mortgage&nbsp;examp&nbsp;4.docx</button>
+    </div>
+    <button class="btn primary" id="parseBtn">Parse document →</button>
+    <button class="btn ghost" id="resetParse">Reset</button>
+  </div>
+  <div class="parser-grid reveal">
+    <div class="doc">
+      <div class="h"><span class="fname">📄 <span id="docName">mortgage exmp2.pdf</span></span><span class="kpill" id="docExt">application/pdf</span></div>
+      <div class="doc-body" id="docBody"></div>
+    </div>
+    <div class="extract">
+      <div class="h"><span>parseHebrewMortgagePDF()</span><span id="parseCount">0 tracks</span></div>
+      <div class="ex-body" id="exBody"></div>
+      <div class="tracks-out" id="tracksOut"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ENGINE ================= -->
+<section id="engine">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">04</span> Deep dive · the financial engine · live</div>
+    <h2>The math that decides who wins</h2>
+    <p>Four pure functions turn a parsed offer into decision-ready numbers. The panel below runs the <b>real engine formulas</b> in your browser — drag the rates and watch the monthly payment, 30-year payback, and inflation stress-test recompute live. It&rsquo;s pre-loaded with Mizrahi&rsquo;s real offer for <span class="he">משה כהן</span>.</p>
+  </div>
+  <div class="eng-grid reveal">
+    <div class="eng-ctrls" id="engCtrls"></div>
+    <div class="eng-out">
+      <div class="row big"><span class="k">Total monthly payment</span><span class="v count-num" id="outMonthly">₪0</span></div>
+      <div class="row"><span class="k">30-year total payback</span><span class="v" id="outPayback">₪0</span></div>
+      <div class="row"><span class="k">Origination fee</span><span class="v" id="outFee" style="font-size:18px">₪1,060</span></div>
+
+      <div class="stress-head">
+        <span class="st">CPI inflation stress test</span>
+        <div class="cpi-ctl"><span>CPI</span><input type="range" id="cpiSld" min="0" max="6" step="0.5" value="3"><output id="cpiVal">3.0%</output></div>
+      </div>
+      <div class="chart-box"><svg id="stressChart" viewBox="0 0 460 180" preserveAspectRatio="none" style="width:100%;height:180px"></svg></div>
+      <div class="chart-legend">
+        <span><i style="background:#3ad9b6"></i> base payment</span>
+        <span><i style="background:#f2ab48"></i> stressed (inflated)</span>
+      </div>
+      <div class="leap" id="leapNote"></div>
+
+      <div class="formula">
+<span class="var">r</span> = annualRate / 12 &nbsp; <span class="op">·</span> &nbsp; <span class="var">n</span> = termYears <span class="op">×</span> 12
+monthly = <span class="var">P</span> <span class="op">×</span> [ r(1+r)<sup>n</sup> ] / [ (1+r)<sup>n</sup> − 1 ]
+payback = Σ (monthly <span class="op">×</span> n) <span class="op">+</span> originationFee
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COMPARE (real data) ================= -->
+<section id="compare">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">05</span> The payoff · real data</div>
+    <h2>What the broker actually sees</h2>
+    <p>This is the live output — the exact five offers currently in <span class="mono">data.json</span>, rebuilt from the Drive folder. Pick a client; the dashboard highlights the best value in each row and computes the monthly saving. <b><span class="he">משה כהן</span></b> has two competing offers — the interesting case.</p>
+  </div>
+  <div class="cmp-ctl reveal" id="clientBtns"></div>
+  <div class="cmp-wrap reveal">
+    <div id="saveWrap"></div>
+    <div class="offer-cards" id="offerCards"></div>
+    <div id="cmpTableWrap"></div>
+  </div>
+</section>
+
+<!-- ================= ARCHITECTURE ================= -->
+<section id="architecture">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">06</span> Architecture</div>
+    <h2>Five layers, one source of truth</h2>
+    <p>The whole system is organized so that <b>Google Drive is the only place offers really live</b>. Everything downstream is a rebuildable view of that folder — the dashboard can never show an offer that isn&rsquo;t actually in Drive.</p>
+  </div>
+  <div class="arch reveal" id="archLayers"></div>
+  <div class="arch-note reveal">The Postgres + JWT offers API is fully built (per-broker isolation, cascade deletes) but deliberately left <b>unwired</b> from the current frontend — the Drive path superseded it.</div>
+</section>
+
+<!-- ================= IDENTITY LAYER ================= -->
+<section id="identity">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">07</span> The identity layer · interactive</div>
+    <h2>Who the customer is — kept separate from what Drive holds</h2>
+    <p>Drive owns the <b>offers</b>. A durable registry owns <b>who the customer is</b> — a stable id, contact details, background — the one thing a rebuild must never wipe. The two are joined by an explicit file→customer match, so a mis-parsed or missing name can&rsquo;t fragment a client or invent a phantom one.</p>
+  </div>
+
+  <div class="stores reveal">
+    <div class="store"><div class="sh"><code>customers.json</code><span class="tag-dur">durable</span></div><p>The registry. Stable <span class="mono">customer_id</span> + name, phone, email, <b>background</b>. Only the customer API writes it — the sync never does.</p></div>
+    <div class="store"><div class="sh"><code>assignments.json</code><span class="tag-dur">durable</span></div><p>The explicit <span class="mono">driveFileId → customer_id</span> links a broker sets. This is literally &ldquo;match a file to a customer.&rdquo;</p></div>
+    <div class="store"><div class="sh"><code>data.json</code><span class="tag-view">rebuilt view</span></div><p>customers&nbsp;⨝&nbsp;offers, rebuilt from Drive every sync — plus a <span class="mono">_needs_matching</span> tray for files that matched nobody.</p></div>
+  </div>
+
+  <div class="resolver reveal">
+    <div class="res-files" id="resFiles"></div>
+    <div class="res-flow" id="resFlow"></div>
+  </div>
+  <div class="arch-note reveal">Verified live: a real Drive sync of 5 files grouped 4 offers under 3 registered customers and dropped the 1 blank-name file into <span class="mono">_needs_matching</span> — no phantom client invented.</div>
+</section>
+
+<!-- ================= BUILD STORY ================= -->
+<section id="story">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">08</span> The build story · from git</div>
+    <h2>Two sessions, one honest pivot</h2>
+    <p>The real commit history tells it in two acts: an evening spent building a client-side demo engine, then a second session five weeks later that rebuilt the data layer around Drive — and deleted the code that faked offers to keep demos from looking empty.</p>
+  </div>
+  <div class="acts reveal">
+    <div class="act a1">
+      <div class="ah"><span class="an">Act I · client-side</span><span class="ad">Jun 9, 2026 · ~19:21–20:00</span></div>
+      <h3>The engine, in one evening</h3>
+      <p class="as">Test-driven from an approved design doc. Built the pure-function engine, then wired a React dashboard with three fake bank fixtures.</p>
+      <div class="commits" id="act1"></div>
+    </div>
+    <div class="act a2">
+      <div class="ah"><span class="an">Act II · Drive source-of-truth</span><span class="ad">Jul 13, 2026 · ~11:26–13:38</span></div>
+      <h3>Making it real</h3>
+      <p class="as">Replaced fixtures and local files with live Drive ingestion. Real Hebrew PDFs in, a rebuilt <span class="mono">data.json</span> out — and the fake-offer safety net removed.</p>
+      <div class="commits" id="act2"></div>
+    </div>
+  </div>
+  <div class="pivot-note reveal">
+    <b>The pivotal decision →</b>
+    <p>The old upload route injected <b>4 fabricated bank offers</b> whenever parsing found 0 tracks, so a live demo would never show an empty screen. The Drive-as-source-of-truth rewrite <b>deleted that safety net</b>: a file with no real tracks now returns <span class="mono">422</span> and writes nothing. The dashboard would rather be empty than lie.</p>
+  </div>
+</section>
+
+<!-- ================= PRINCIPLES ================= -->
+<section id="principles">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">09</span> Design principles</div>
+    <h2>Why it&rsquo;s built this way</h2>
+  </div>
+  <div class="princ reveal">
+    <div class="pcard"><div class="pn">// 01</div><h3>Drive is the only source of truth</h3><p><span class="mono">syncAllFromDrive()</span> is the single writer of <span class="mono">data.json</span>, and it does a <b>full rebuild every time</b> — never an incremental merge. State can&rsquo;t drift from reality.</p></div>
+    <div class="pcard"><div class="pn">// 02</div><h3>Never fabricate an offer</h3><p>A file that yields zero tracks is logged and skipped. No phantom placeholder is ever written. Honesty over a pretty demo.</p></div>
+    <div class="pcard"><div class="pn">// 03</div><h3>One engine, reused everywhere</h3><p>The same <span class="mono">financialEngine.js</span> pure functions run in the browser demo, the upload route, and the Drive sync. Amortization is defined once.</p></div>
+    <div class="pcard"><div class="pn">// 04</div><h3>Extract what&rsquo;s there, null what isn&rsquo;t</h3><p>The parser returns <span class="mono">null</span> for fields it can&rsquo;t find rather than guessing — a real offer in <span class="mono">data.json</span> even has a client whose <b>name couldn&rsquo;t be parsed</b>.</p></div>
+    <div class="pcard"><div class="pn">// 05</div><h3>Identity is declared, not derived</h3><p>Customers live in a durable registry with generated ids and are matched to Drive files explicitly. A mis-parsed name can&rsquo;t fragment a client or spawn a duplicate — it just waits in the <span class="mono">_needs_matching</span> tray.</p></div>
+  </div>
+</section>
+
+<!-- ================= STACK ================= -->
+<section id="stack">
+  <div class="sec-head reveal">
+    <div class="eyebrow"><span class="num">10</span> The stack</div>
+    <h2>Everything under the hood</h2>
+    <p>Versions read straight from the project&rsquo;s <span class="mono">node_modules</span>. Dimmed rows are dependencies the code has since routed around.</p>
+  </div>
+  <div class="stack-grid reveal" id="stackGrid"></div>
+</section>
+
+</div><!-- /wrap -->
+
+<!-- ================= FOOTER ================= -->
+<footer>
+  <div class="wrap foot-grid">
+    <div class="fnote">
+      <div class="brand" style="margin-bottom:14px">
+        <svg class="logo" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" stroke="#3ad9b6" stroke-width="2"/><circle cx="20" cy="20" r="8.5" stroke="#63b3ff" stroke-width="2"/><path d="M26 26L33 33" stroke="#3ad9b6" stroke-width="3" stroke-linecap="round"/></svg>
+        MortgageLens&nbsp;AI
+      </div>
+      <b>The lens that reads every offer.</b> A software product for Israeli mortgage brokers — built end-to-end with AI as the <i>&ldquo;One Person Unicorn&rdquo;</i> company for Reichman University&rsquo;s Semester&nbsp;B 2025&ndash;26 final project.
+    </div>
+    <div class="meta">
+      SOURCE &nbsp; mortAI&nbsp;project.zip<br>
+      ENGINE &nbsp; financialEngine.js<br>
+      INGEST &nbsp; Google&nbsp;Drive → data.json<br>
+      TESTS &nbsp;&nbsp; Vitest · jsdom<br>
+      COMMITS &nbsp;35 · 2 sessions
+    </div>
+  </div>
+  <div class="wrap"><div class="disclaimer">This explainer was generated from a direct code audit of the project archive — every number, formula, field name, offer, and commit shown is read from the actual source (financialEngine.js, hebrewParser.js, driveSync.js, data.json, and the git log). The engine math running in section&nbsp;04 is a faithful reimplementation of the project&rsquo;s amortization + CPI stress-test functions; the comparison in section&nbsp;05 is the verbatim contents of <span class="mono">data.json</span>.</div></div>
+</footer>
+
+<script>
+/* ============================================================
+   DATA — all read from the actual project source
+   ============================================================ */
+const TRACK = {
+  prime:       {he:'מסלול פריים',        en:'Prime',              color:'#f2ab48', cssvar:'--t-prime',   note:'Bank-of-Israel prime ± bank margin'},
+  fixed:       {he:'קבועה לא צמודה',      en:'Fixed · unlinked',   color:'#54d484', cssvar:'--t-fixed',    note:'Locked rate, no CPI exposure (קל״צ)'},
+  fixed_cpi:   {he:'קבועה צמודה מדד',     en:'Fixed · CPI-linked', color:'#63b3ff', cssvar:'--t-fixedcpi', note:'Locked rate, principal tracks CPI'},
+  variable_cpi:{he:'משתנה צמודה מדד',     en:'Variable · CPI',     color:'#c58bff', cssvar:'--t-varcpi',   note:'Re-prices every 5 yrs, index-linked (מל״צ)'},
+};
+
+// The 5 real offers currently in data.json (rebuilt from Drive)
+const CLIENTS = [
+  { key:'moshe_cohen', name:'משה כהן', savings:261, best:'מזרחי טפחות בעמ',
+    offers:[
+      { bank:'בנק דיסקונט לישראל בעמ', short:'Discount', file:'Copy of mortgage exmp3.pdf', amount:1100000, monthly:7558, payback:1892389, fees:680,
+        tracks:[{type:'fixed_cpi',principal:400000,annualRate:0.0485,termYears:15,isCpiLinked:true},{type:'prime',principal:350000,annualRate:0.062,termYears:25,isCpiLinked:false},{type:'variable_cpi',principal:350000,annualRate:0.054,termYears:25,isCpiLinked:false}] },
+      { bank:'בנק מזרחי טפחות בעמ', short:'Mizrahi', file:'mortgage exmp2', amount:1200000, monthly:7297, payback:2139123, fees:1060,
+        tracks:[{type:'fixed_cpi',principal:500000,annualRate:0.051,termYears:20,isCpiLinked:true},{type:'prime',principal:400000,annualRate:0.063,termYears:30,isCpiLinked:false},{type:'variable_cpi',principal:300000,annualRate:0.0345,termYears:25,isCpiLinked:true}] },
+    ]},
+  { key:'shmuel_israeli', name:'שמואל ישראלי', savings:0, best:'לאומי לישראל בעמ',
+    offers:[
+      { bank:'בנק לאומי לישראל בעמ', short:'Leumi', file:'mortgage exmp1', amount:1000000, monthly:6393, payback:1812501, fees:1850,
+        tracks:[{type:'prime',principal:400000,annualRate:0.065,termYears:25,isCpiLinked:false},{type:'fixed_cpi',principal:300000,annualRate:0.038,termYears:20,isCpiLinked:true},{type:'variable_cpi',principal:300000,annualRate:0.0585,termYears:25,isCpiLinked:false}] },
+    ]},
+  { key:'yael_levi', name:'יעל לוי', savings:0, best:'הפועלים בעמ',
+    offers:[
+      { bank:'בנק הפועלים בעמ', short:'Hapoalim', file:'mortgage examp 4.docx', amount:1800000, monthly:11762, payback:2991412, fees:1100,
+        tracks:[{type:'fixed_cpi',principal:800000,annualRate:0.0485,termYears:15,isCpiLinked:true},{type:'prime',principal:600000,annualRate:0.059,termYears:30,isCpiLinked:false},{type:'variable_cpi',principal:400000,annualRate:0.032,termYears:25,isCpiLinked:true}] },
+    ]},
+  { key:'unparsed', name:'(שם לא זוהה)', savings:0, best:'דיסקונט לישראל בעמ', unparsed:true,
+    offers:[
+      { bank:'בנק דיסקונט לישראל בעמ', short:'Discount', file:'mortgage examp 5.docx', amount:1500000, monthly:9518, payback:2277546, fees:600,
+        tracks:[{type:'fixed_cpi',principal:500000,annualRate:0.0415,termYears:15,isCpiLinked:true},{type:'prime',principal:600000,annualRate:0.053,termYears:25,isCpiLinked:false},{type:'variable_cpi',principal:400000,annualRate:0.0275,termYears:20,isCpiLinked:true}] },
+    ]},
+];
+
+// Pipeline stages — faithful to driveSync design + code
+const STAGES = [
+  { ic:'🗂️', nm:'Drive folder', file:'MortgageLens_Offers/', tagn:'source of truth',
+    title:'The offer lands in Drive',
+    text:'A broker drops a bank’s PDF or DOCX offer into a shared Google Drive folder (or uploads it through the app’s dropzone). This folder is the single source of truth — the only place an offer truly exists.',
+    why:'Files can also be added straight into Drive, outside the app. A background poll every 30s picks those up automatically.',
+    code:`<span class="cmt">// the only place offers live</span>\nMortgageLens_Offers/\n  mortgage exmp1.pdf\n  mortgage exmp2.pdf\n  mortgage examp 4.docx\n  ...`,
+    stack:['Google Drive','Apps Script web app'] },
+  { ic:'🔌', nm:'Drive API client', file:'driveApiClient.js', tagn:'HTTP bridge',
+    title:'A thin, strict Drive client',
+    text:'A Google Apps Script web app exposes the folder over HTTP with three secret-authenticated actions: list, download, upload. driveApiClient wraps them and throws on any failure.',
+    why:'Throwing (instead of returning []) lets callers tell "Drive is unreachable" apart from "the folder is genuinely empty" — a distinction the whole rebuild depends on.',
+    code:`<span class="kw">async</span> <span class="fn">listFiles</span>() {\n  <span class="kw">const</span> r = <span class="kw">await</span> fetch(\n    \`\${url}?secret=\${secret}&action=<span class="str">list</span>\`);\n  <span class="kw">if</span> (!r.ok || body.success === <span class="kw">false</span>)\n    <span class="kw">throw new</span> Error(<span class="str">'Drive unreachable'</span>);\n  <span class="kw">return</span> body.files;\n}`,
+    stack:['fetch','Apps Script /exec','shared secret'] },
+  { ic:'🔁', nm:'Sync (rebuild)', file:'driveSync.js', tagn:'the only writer',
+    title:'syncAllFromDrive() — full rebuild',
+    text:'The heart of the data layer. It lists every file in Drive, downloads each one, parses it, runs the engine, groups results by client, and atomically overwrites data.json. Runs on server boot, every 30 seconds, and after each upload.',
+    why:'It’s a full rebuild, never an incremental merge — so data.json can never drift from Drive’s actual contents. File counts are small, so re-parsing every time is cheap.',
+    code:`<span class="kw">export async function</span> <span class="fn">syncAllFromDrive</span>() {\n  <span class="kw">const</span> files = <span class="kw">await</span> drive.<span class="fn">listFiles</span>();\n  <span class="kw">const</span> clients = {};\n  <span class="kw">for</span> (<span class="kw">const</span> f <span class="kw">of</span> files) {\n    <span class="kw">const</span> buf   = <span class="kw">await</span> drive.<span class="fn">downloadFile</span>(f.id);\n    <span class="kw">const</span> offer = <span class="kw">await</span> <span class="fn">parseOfferFile</span>(buf, f.name);\n    <span class="kw">if</span> (!offer.tracks.length) <span class="kw">continue</span>; <span class="cmt">// skip, never fake</span>\n    <span class="fn">group</span>(clients, offer);\n  }\n  <span class="kw">await</span> <span class="fn">atomicWrite</span>(<span class="str">'data.json'</span>, { clients });\n}`,
+    stack:['driveSync.js','atomic write (tmp+rename)','30s poll'] },
+  { ic:'🔤', nm:'Hebrew parser', file:'hebrewParser.js', tagn:'PDF/DOCX → data',
+    title:'Reading the Hebrew',
+    text:'pdfjs-dist extracts PDF text (reconstructing line breaks from each text-item’s Y-position so track blocks stay intact); mammoth handles DOCX. Regex then classifies each מסלול and pulls the bank, client, amounts, fees and every track’s rate/principal/term.',
+    why:'A late fix reconstructs line breaks from Y-coordinates — without it, the whole PDF collapsed onto one line and the track regex matched nothing.',
+    code:`<span class="cmt">// map Hebrew keywords → engine track types</span>\n{ type: <span class="str">'prime'</span>,        regex: /פריים|prime/i }\n{ type: <span class="str">'fixed_cpi'</span>,    regex: /קבוע.{0,10}צמוד/i }\n{ type: <span class="str">'variable_cpi'</span>, regex: /משתנ.{0,10}צמוד/i }\n\n<span class="fn">extractRate</span>(<span class="str">"6.50%"</span>)  <span class="cmt">// → 0.065</span>\n<span class="fn">extractYears</span>(<span class="str">"25 שנה"</span>) <span class="cmt">// → 25</span>`,
+    stack:['pdfjs-dist 6','mammoth 1.12','regex'] },
+  { ic:'🧮', nm:'Financial engine', file:'financialEngine.js', tagn:'pure functions',
+    title:'Crunching 30 years of numbers',
+    text:'processLoanOffer() runs three pure functions: extractCoreMetrics (rates + total monthly), calculateTotalPayback (per-track amortization × term + fee), and runInflationStressTest (grows CPI-linked principal by 3%/yr and recomputes). No side effects, fully unit-tested.',
+    why:'Because it’s pure, the identical module powers the browser demo, the upload route, and the Drive sync — the amortization formula is defined exactly once.',
+    code:`<span class="kw">function</span> <span class="fn">calcMonthly</span>(P, rate, yrs) {\n  <span class="kw">const</span> r = rate/<span class="num">12</span>, n = yrs*<span class="num">12</span>;\n  <span class="kw">return</span> P * r * (<span class="num">1</span>+r)**n / ((<span class="num">1</span>+r)**n - <span class="num">1</span>);\n}\n<span class="cmt">// stress: CPI-linked P grows (1+cpi)^year</span>`,
+    stack:['financialEngine.js','stdlib math','Vitest'] },
+  { ic:'📦', nm:'data.json', file:'data.json', tagn:'materialized view',
+    title:'Grouped by client, atomically written',
+    text:'Each offer is joined to the durable customer registry — by an explicit file→customer assignment, else an exact/fuzzy name match. Matched offers group under the customer (identity + background carried through); a file that matches nobody drops into a _needs_matching tray rather than inventing a client. Per-customer metrics are computed and the whole tree atomically overwrites data.json (temp file + rename).',
+    why:'The output shape is byte-for-byte what the dashboard already read, so the frontend needed zero changes. loan_amount is re-derived as the sum of track principals — computed here, not trusted from the document. See section 07 for the identity layer.',
+    code:`<span class="str">"moshe_cohen"</span>: {\n  identity: { customer_id, name: <span class="str">"משה כהן"</span>, registered: <span class="kw">true</span> },\n  metrics:  { offers_analyzed: <span class="num">2</span>, max_savings: <span class="str">"₪261/חודש"</span> },\n  offers:   [ … ]\n},\n<span class="str">"_needs_matching"</span>: [ { source_file: <span class="str">"…examp 5.docx"</span>,\n                     parsed_name: <span class="str">"____"</span>, suggestion: <span class="kw">null</span> } ]`,
+    stack:['customers ⨝ offers','fs atomic write','_needs_matching tray'] },
+  { ic:'📊', nm:'Dashboard', file:'DashboardDemo.jsx', tagn:'React 19 + Vite',
+    title:'The broker sees the winner',
+    text:'The React SPA cache-busts a fetch of data.json and, for the selected client, shows five metric cards plus three tabs: a Bank Comparison table with per-row best-value highlighting, a Stress-Test Simulator area chart (Recharts), and a Track Breakdown bar chart. A "רענן מהדרייב" (Refresh from Drive) button re-triggers the sync on demand.',
+    why:'The only backend calls the SPA makes are the Drive refresh and the data.json fetch — it never touches the JWT/Postgres API. Every number on screen traces back to a real file in the Drive folder; nothing hand-seeded, nothing fabricated.',
+    code:`<span class="kw">const</span> res  = <span class="kw">await</span> fetch(\`/data.json?t=\${Date.now()}\`);\n<span class="kw">const</span> data = <span class="kw">await</span> res.json();\n<span class="cmt">// tabs: Comparison · Stress-Test · Track Breakdown</span>\n<span class="cmt">// best value highlighted per row; area chart 30 yrs</span>`,
+    stack:['React 19','Vite 8','Recharts 3','lucide-react'] },
+];
+
+// git history (real)
+const ACT1 = [
+  ['chore','initial commit — MortgageLens AI landing page + design docs','19:21'],
+  ['chore','add vitest for unit testing','19:23'],
+  ['fix','use jsdom test environment for React compatibility','19:28'],
+  ['feat','add extractCoreMetrics with calcMonthlyPayment helper','19:30'],
+  ['fix','cache Math.pow factor and add input guard in financialEngine','19:32'],
+  ['feat','add calculateTotalPayback','19:34'],
+  ['feat','add runInflationStressTest with CPI compounding','19:38'],
+  ['feat','add processLoanOffer orchestrator — engine complete','19:40'],
+  ['feat','add three Israeli bank fixture offers for demo simulation','19:41'],
+  ['feat','wire file drop handler and processedOffers state','19:43'],
+  ['feat','dynamic comparison table driven by processedOffers','19:47'],
+  ['feat','dynamic stress-test chart with CPI cumulative payback','19:49'],
+  ['feat','best-value highlight and stress stats styling','19:51'],
+  ['fix','stale closure, originationFee coalesce, empty FileList guard','20:00'],
+];
+const ACT2 = [
+  ['docs','add design spec for Drive-as-source-of-truth pipeline','11:26'],
+  ['docs','add implementation plan for Drive-as-source-of-truth','11:37'],
+  ['chore','commit existing backend implementation as baseline','11:40'],
+  ['feat','add parseOfferFile dispatch to hebrewParser.js','11:51'],
+  ['feat','add driveApiClient wrapper for the MortgageLens API','12:06'],
+  ['fix','throw instead of returning [] when listFiles lacks files','12:10'],
+  ['feat','add driveSync — rebuild data.json from Drive contents','12:13'],
+  ['feat','rewrite upload route to use Drive as the only offer store','12:26'],
+  ['feat','sync data.json from Drive on server boot','12:32'],
+  ['pivot','remove superseded local-watcher & service-account Drive code','12:39'],
+  ['docs','document MortgageLens API env vars; drop service-account','12:43'],
+  ['fix','reconstruct PDF line breaks from text-item Y-position','13:33'],
+  ['test','exercise real parseOfferFile path in PDF regression test','13:38'],
+];
+
+const ARCH = [
+  {name:'Frontend', sub:'the dashboard', comps:[['React 19','#3ad9b6'],['Vite 8','#63b3ff'],['Recharts 3','#c58bff']], legacy:false},
+  {name:'API', sub:'Express server', comps:[['Express 5','#54d484'],['/api/upload','#3ad9b6'],['CORS','#93a6ba'],['boot + 30s poll','#f2ab48']], legacy:false},
+  {name:'Ingestion', sub:'Drive → data', comps:[['driveApiClient','#63b3ff'],['driveSync','#3ad9b6'],['hebrewParser','#c58bff'],['pdfjs · mammoth','#93a6ba']], legacy:false},
+  {name:'Engine', sub:'pure functions', comps:[['financialEngine.js','#3ad9b6'],['amortization','#54d484'],['CPI stress test','#f2ab48']], legacy:false},
+  {name:'Data', sub:'source of truth', comps:[['Google Drive','#3ad9b6'],['customers.json','#54d484'],['assignments.json','#f2ab48'],['data.json (view)','#63b3ff']], legacy:false},
+  {name:'Legacy path', sub:'built · unwired', comps:[['Postgres','#61748a'],['JWT auth','#61748a'],['offers API','#61748a'],['schema.sql','#61748a']], legacy:true},
+];
+
+const STACK = [
+  {h:'Frontend', items:[['React','19.2'],['Vite','8.0'],['Recharts','3.8'],['ESLint','flat cfg']]},
+  {h:'Backend', items:[['Express','5.2'],['multer','2.1'],['jsonwebtoken','9.0'],['bcryptjs','3.0'],['pg','8.21'],['cors','2.8']]},
+  {h:'Parsing & AI', items:[['pdfjs-dist','6.0'],['mammoth','1.12'],['Apps Script','Drive'],['dotenv','17.4']]},
+  {h:'Testing & legacy', items:[['Vitest','4.1'],['jsdom','29.1'],['chokidar','4.0',true],['googleapis','148.0',true]]},
+];
+
+/* ============================================================
+   RENDER HELPERS
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const el = (t,c,h)=>{const e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e;};
+const nis = n => '₪' + Math.round(n).toLocaleString('en-US');
+const pct = r => (r*100).toFixed(2).replace(/\.00$/,'.0') + '%';
+
+// ---- track-mix cells ----
+(function(){
+  const b = $('#tmixBody');
+  for(const k of ['prime','fixed','fixed_cpi','variable_cpi']){
+    const t = TRACK[k];
+    const c = el('div','tcell');
+    c.innerHTML = `<div class="tk" style="background:${t.color}"></div>
+      <div class="he">${t.he}</div><div class="en">${k} · ${t.en}</div>
+      <div class="meta">${t.note}${TRACK[k]===TRACK.fixed_cpi||k==='fixed_cpi'||k==='variable_cpi'?' · <span style="color:var(--sky)">CPI</span>':''}</div>`;
+    b.appendChild(c);
+  }
+})();
+
+/* ============================================================
+   PIPELINE
+   ============================================================ */
+let pipeIdx = 0, playing=false, playTimer=null;
+(function(){
+  const track = $('#pipeTrack');
+  STAGES.forEach((s,i)=>{
+    const d = el('button','stage'+(i===0?' active':''));
+    d.innerHTML = `<div class="sidx">STAGE ${i+1}</div><div class="sic">${s.ic}</div><div class="snm">${s.nm}</div><div class="sfile mono">${s.file}</div><div class="node"></div>`;
+    d.addEventListener('click',()=>{stopPlay(); selectStage(i);});
+    track.appendChild(d);
+  });
+  selectStage(0);
+})();
+
+function selectStage(i){
+  pipeIdx = i;
+  const s = STAGES[i];
+  document.querySelectorAll('.stage').forEach((n,k)=>n.classList.toggle('active',k===i));
+  $('#pdTitle').innerHTML = `${s.title} <span class="tagn">${s.tagn}</span>`;
+  $('#pdText').textContent = s.text;
+  $('#pdWhy').innerHTML = `<b>Why it matters →</b> ${s.why}`;
+  $('#pdFile').textContent = s.file;
+  $('#pdStep').textContent = `${i+1} / ${STAGES.length}`;
+  $('#pdCode').innerHTML = s.code;
+  const st = $('#pdStack'); st.innerHTML='';
+  s.stack.forEach(x=>st.appendChild(el('span','kpill',x)));
+  $('#pipeProg').textContent = `Stage ${i+1} / 7 — ${s.nm}`;
+  const p = i/(STAGES.length-1);
+  $('#flowFill').style.width = (p*100)+'%';
+  $('#token').style.left = (p*100)+'%';
+  // scroll active into view on mobile
+  const active = document.querySelectorAll('.stage')[i];
+  if(active && window.innerWidth<=960) active.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+}
+function stopPlay(){ playing=false; clearTimeout(playTimer); $('#playBtn').innerHTML='▶ Play the flow'; }
+$('#playBtn').addEventListener('click',()=>{
+  if(playing){stopPlay();return;}
+  playing=true; $('#playBtn').innerHTML='❚❚ Pause';
+  let i = pipeIdx>=STAGES.length-1?0:pipeIdx;
+  const step=()=>{
+    if(!playing) return;
+    selectStage(i);
+    if(i>=STAGES.length-1){ playTimer=setTimeout(stopPlay,1500); return; }
+    i++; playTimer=setTimeout(step,1750);
+  };
+  step();
+});
+
+/* ============================================================
+   PARSER DEMO
+   ============================================================ */
+const DOCS = [
+  { name:'mortgage exmp2', ext:'application/pdf',
+    lines:[
+      {t:'בנק מזרחי טפחות בעמ', hl:'bankName', f:''},
+      {t:'לכבוד: משה כהן', hl:'clientName', f:''},
+      {t:'הצעת מימון למשכנתא — מספר אישור 4821-2026', hl:'approvalNumber', f:''},
+      {t:'סכום ההלוואה המאושר: 1,200,000 ש"ח', hl:'loanAmount', f:''},
+      {t:'שיעור מימון: 65%', hl:'lien', f:''},
+      {t:'', hl:'', f:''},
+      {t:'1. מסלול קבועה צמודה מדד', hl:'t0label', f:'f-track'},
+      {t:'   סכום: 500,000 · שיעור ריבית 5.10% · 20 שנה', hl:'t0', f:'f-track'},
+      {t:'2. מסלול פריים', hl:'t1label', f:'f-prime'},
+      {t:'   סכום: 400,000 · שיעור ריבית 6.30% · 30 שנה', hl:'t1', f:'f-prime'},
+      {t:'3. מסלול משתנה צמודה מדד', hl:'t2label', f:'f-track'},
+      {t:'   סכום: 300,000 · שיעור ריבית 3.45% · 25 שנה', hl:'t2', f:'f-track'},
+      {t:'עמלת פתיחת תיק: 1,060 ש"ח', hl:'fee', f:''},
+    ],
+    out:{ bankName:'בנק מזרחי טפחות בעמ', clientName:'משה כהן', approvalNumber:'4821-2026', loanAmount:1200000, lienPercentage:65, originationFee:1060 },
+    tracks:[{type:'fixed_cpi',principal:500000,annualRate:0.051,termYears:20},{type:'prime',principal:400000,annualRate:0.063,termYears:30},{type:'variable_cpi',principal:300000,annualRate:0.0345,termYears:25}] },
+  { name:'mortgage examp 4.docx', ext:'…wordprocessingml.document',
+    lines:[
+      {t:'בנק הפועלים בעמ', hl:'bankName', f:''},
+      {t:'לכבוד: יעל לוי', hl:'clientName', f:''},
+      {t:'סכום ההלוואה המאושר: 1,800,000 ש"ח', hl:'loanAmount', f:''},
+      {t:'שיעור מימון: 70%', hl:'lien', f:''},
+      {t:'', hl:'', f:''},
+      {t:'1. מסלול קבועה צמודה מדד', hl:'t0label', f:'f-track'},
+      {t:'   סכום: 800,000 · שיעור ריבית 4.85% · 15 שנה', hl:'t0', f:'f-track'},
+      {t:'2. מסלול פריים', hl:'t1label', f:'f-prime'},
+      {t:'   סכום: 600,000 · שיעור ריבית 5.90% · 30 שנה', hl:'t1', f:'f-prime'},
+      {t:'3. מסלול משתנה צמודה מדד', hl:'t2label', f:'f-track'},
+      {t:'   סכום: 400,000 · שיעור ריבית 3.20% · 25 שנה', hl:'t2', f:'f-track'},
+      {t:'עמלת פתיחת תיק: 1,100 ש"ח', hl:'fee', f:''},
+    ],
+    out:{ bankName:'בנק הפועלים בעמ', clientName:'יעל לוי', approvalNumber:null, loanAmount:1800000, lienPercentage:70, originationFee:1100 },
+    tracks:[{type:'fixed_cpi',principal:800000,annualRate:0.0485,termYears:15},{type:'prime',principal:600000,annualRate:0.059,termYears:30},{type:'variable_cpi',principal:400000,annualRate:0.032,termYears:25}] },
+];
+let curDoc = 0;
+function renderDoc(){
+  const d = DOCS[curDoc];
+  $('#docName').textContent = d.name;
+  $('#docExt').textContent = d.ext;
+  const body = $('#docBody'); body.innerHTML='';
+  d.lines.forEach(l=>{
+    if(l.t===''){ body.appendChild(el('div','',' ')); return; }
+    const span = el('div', 'hl'+(l.f?' '+l.f:''));
+    span.dataset.hl = l.hl; span.textContent = l.t;
+    body.appendChild(span);
+  });
+  $('#exBody').innerHTML=''; $('#tracksOut').innerHTML=''; $('#parseCount').textContent='0 tracks';
+}
+$('#docSeg').addEventListener('click',e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('#docSeg button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); curDoc = +b.dataset.doc; renderDoc();
+});
+$('#resetParse').addEventListener('click',renderDoc);
+$('#parseBtn').addEventListener('click',runParse);
+
+function runParse(){
+  const d = DOCS[curDoc];
+  $('#exBody').innerHTML=''; $('#tracksOut').innerHTML='';
+  const fields = [
+    ['bankName','bank', d.out.bankName, 'he'],
+    ['clientName','client', d.out.clientName, 'he'],
+    ['approvalNumber','approval', d.out.approvalNumber, 'mono'],
+    ['loanAmount','loan amount', d.out.loanAmount!=null?nis(d.out.loanAmount):null, 'num'],
+    ['lien','lien %', d.out.lienPercentage!=null?d.out.lienPercentage+'%':null, 'num'],
+    ['fee','origination fee', d.out.originationFee!=null?nis(d.out.originationFee):null, 'num'],
+  ];
+  fields.forEach(([hl,k,v,kind],i)=>{
+    const f = el('div','field');
+    let valHTML;
+    if(v==null) valHTML = `<span class="val null">null · not found</span>`;
+    else if(kind==='he') valHTML = `<span class="val he">${v}</span>`;
+    else if(kind==='num'||kind==='mono') valHTML = `<span class="val num">${v}</span>`;
+    else valHTML = `<span class="val">${v}</span>`;
+    f.innerHTML = `<span class="k">${k}</span>${valHTML}`;
+    $('#exBody').appendChild(f);
+    setTimeout(()=>{ f.classList.add('show'); flash(hl); }, 180*i+150);
+  });
+  const base = 180*fields.length+250;
+  d.tracks.forEach((t,i)=>{
+    const meta = TRACK[t.type];
+    const trk = el('div','trk');
+    trk.innerHTML = `<div class="tk" style="background:${meta.color}"></div>
+      <div class="tinfo"><div class="tt he">${meta.he}</div><div class="ts">${t.type} · ${meta.en}</div></div>
+      <div class="tnums"><b>${nis(t.principal)}</b><br>${pct(t.annualRate)} · ${t.termYears}y</div>`;
+    $('#tracksOut').appendChild(trk);
+    setTimeout(()=>{ trk.classList.add('show'); flash('t'+i+'label'); flash('t'+i); }, base+220*i);
+  });
+  setTimeout(()=>{ $('#parseCount').textContent = d.tracks.length+' tracks ✓'; }, base+220*d.tracks.length);
+}
+function flash(hl){
+  document.querySelectorAll(`#docBody [data-hl="${hl}"]`).forEach(n=>{
+    n.classList.add('on'); setTimeout(()=>n.classList.remove('on'),1400);
+  });
+}
+renderDoc();
+
+/* ============================================================
+   FINANCIAL ENGINE (live)
+   ============================================================ */
+function calcMonthly(P, rate, yrs){ const r=rate/12, n=yrs*12; if(r===0) return P/n; return P*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1); }
+// default = Mizrahi offer for Moshe Cohen (matches data.json ₪7,297)
+let ENG = [
+  {type:'fixed_cpi',    principal:500000, rate:5.10, yrs:20, cpi:true},
+  {type:'prime',        principal:400000, rate:6.30, yrs:30, cpi:false},
+  {type:'variable_cpi', principal:300000, rate:3.45, yrs:25, cpi:true},
+];
+const FEE = 1060;
+(function buildEng(){
+  const wrap = $('#engCtrls');
+  ENG.forEach((t,i)=>{
+    const meta = TRACK[t.type];
+    const c = el('div','trk-ctrl');
+    c.innerHTML = `
+      <div class="tch"><span class="tk" style="background:${meta.color}"></span>
+        <span class="he">${meta.he}</span><span class="en">${meta.en}</span>
+        <span class="cpi ${t.cpi?'on':''}">${t.cpi?'CPI-linked':'not linked'}</span></div>
+      <div class="sld"><label>principal</label><input type="range" min="100000" max="900000" step="50000" value="${t.principal}" data-i="${i}" data-p="principal"><output>${nis(t.principal)}</output></div>
+      <div class="sld"><label>rate</label><input type="range" min="1" max="9" step="0.05" value="${t.rate}" data-i="${i}" data-p="rate"><output>${t.rate.toFixed(2)}%</output></div>
+      <div class="sld"><label>term</label><input type="range" min="5" max="30" step="1" value="${t.yrs}" data-i="${i}" data-p="yrs"><output>${t.yrs} yrs</output></div>`;
+    wrap.appendChild(c);
+  });
+  wrap.addEventListener('input', e=>{
+    const inp = e.target; if(inp.type!=='range') return;
+    const i=+inp.dataset.i, p=inp.dataset.p; ENG[i][p]= +inp.value;
+    const out = inp.nextElementSibling;
+    out.textContent = p==='principal'?nis(+inp.value):p==='rate'?(+inp.value).toFixed(2)+'%':(+inp.value)+' yrs';
+    computeEng();
+  });
+})();
+$('#cpiSld').addEventListener('input',e=>{ $('#cpiVal').textContent = (+e.target.value).toFixed(1)+'%'; computeEng(); });
+
+function computeEng(){
+  const cpi = (+$('#cpiSld').value)/100;
+  let monthly=0, payback=0;
+  ENG.forEach(t=>{ const m=calcMonthly(t.principal,t.rate/100,t.yrs); monthly+=m; payback+=m*t.yrs*12; });
+  payback += FEE;
+  animateNum($('#outMonthly'), monthly, nis);
+  $('#outPayback').textContent = nis(payback);
+  // stress series over 30 years
+  const base=[], stress=[];
+  for(let y=0;y<=30;y++){
+    let b=0,s=0;
+    ENG.forEach(t=>{
+      const bm = calcMonthly(t.principal, t.rate/100, t.yrs);
+      b += bm;
+      const infP = t.cpi ? t.principal*Math.pow(1+cpi,y) : t.principal;
+      s += calcMonthly(infP, t.rate/100, t.yrs);
+    });
+    base.push(b); stress.push(s);
+  }
+  drawStress(base, stress);
+  const leap = stress[30]-stress[0];
+  const pctInc = base[0]? (leap/base[0]*100):0;
+  $('#leapNote').innerHTML = cpi>0
+    ? `At ${ (cpi*100).toFixed(1) }% CPI, the monthly payment climbs by <b>${nis(leap)}</b> over 30 years — a <b>${pctInc.toFixed(0)}%</b> increase on the CPI-linked tracks.`
+    : `At 0% CPI there&rsquo;s no inflation drift — base and stressed lines overlap.`;
+}
+let curMonthly = 0;
+function animateNum(node, to, fmt){
+  const from = curMonthly; curMonthly = to;
+  const t0 = performance.now(), dur=450;
+  function tick(now){
+    const k = Math.min(1,(now-t0)/dur), e=1-Math.pow(1-k,3);
+    node.textContent = fmt(from+(to-from)*e);
+    if(k<1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+function drawStress(base, stress){
+  const svg = $('#stressChart'), W=460,H=180, pad=6;
+  const all = base.concat(stress);
+  const min = Math.min(...all)*0.98, max = Math.max(...all)*1.02;
+  const X = i => pad + i/30*(W-2*pad);
+  const Y = v => H-pad - (v-min)/(max-min||1)*(H-2*pad);
+  const line = arr => arr.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
+  const area = arr => line(arr)+` L${X(30).toFixed(1)} ${H-pad} L${X(0).toFixed(1)} ${H-pad} Z`;
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2ab48" stop-opacity=".35"/><stop offset="1" stop-color="#f2ab48" stop-opacity="0"/></linearGradient>
+      <linearGradient id="gB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ad9b6" stop-opacity=".25"/><stop offset="1" stop-color="#3ad9b6" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path d="${area(stress)}" fill="url(#gS)"/>
+    <path d="${area(base)}" fill="url(#gB)"/>
+    <path d="${line(stress)}" fill="none" stroke="#f2ab48" stroke-width="2"/>
+    <path d="${line(base)}" fill="none" stroke="#3ad9b6" stroke-width="2"/>`;
+}
+
+/* ============================================================
+   COMPARISON (real data.json)
+   ============================================================ */
+let curClient = 0;
+(function(){
+  const wrap = $('#clientBtns');
+  CLIENTS.forEach((c,i)=>{
+    const b = el('button','client-btn'+(i===0?' on':''));
+    b.innerHTML = `<span class="cn">${c.name}</span><span class="cm">${c.offers.length} offer${c.offers.length>1?'s':''} · ${nis(c.offers.reduce((a,o)=>a+o.amount,0))}</span>`;
+    b.addEventListener('click',()=>{ curClient=i; document.querySelectorAll('.client-btn').forEach(x=>x.classList.remove('on')); b.classList.add('on'); renderCompare(); });
+    wrap.appendChild(b);
+  });
+})();
+function summarize(o){
+  const s={prime:null,fixed:null,adjusted:null};
+  o.tracks.forEach(t=>{ if(t.type==='prime')s.prime=t.annualRate; else if((t.type==='fixed'||t.type==='fixed_cpi')&&s.fixed==null)s.fixed=t.annualRate; else if(t.type==='variable_cpi')s.adjusted=t.annualRate; });
+  return s;
+}
+function renderCompare(){
+  const c = CLIENTS[curClient];
+  const offers = c.offers;
+  // savings bar
+  const sw = $('#saveWrap');
+  if(offers.length>1){
+    const best = offers.reduce((a,b)=>b.monthly<a.monthly?b:a);
+    sw.innerHTML = `<div class="savebar"><span class="big">${nis(c.savings)}/mo</span><span class="txt">saved by choosing <b class="he">${best.short==='Mizrahi'?'מזרחי טפחות':best.bank.replace('בנק ','')}</b> over the pricier offer — the system caught it in <b>${nis(c.savings*12)}</b> a year.</span></div>`;
+  } else {
+    sw.innerHTML = `<div class="savebar" style="border-color:var(--line2);background:var(--panel)"><span class="big" style="color:var(--muted)">1 offer</span><span class="txt">Only one bank offer on file for <b class="he">${c.name}</b>${c.unparsed?' — and the parser <b>couldn’t read the client’s name</b> from the document, so it was left blank rather than guessed.':' — nothing to compare against yet.'}</span></div>`;
+  }
+  // offer cards (payback bars)
+  const oc = $('#offerCards'); oc.innerHTML='';
+  const bestPay = Math.min(...offers.map(o=>o.monthly));
+  offers.forEach(o=>{
+    const win = offers.length>1 && o.monthly===bestPay;
+    const total = o.tracks.reduce((a,t)=>a+t.principal,0);
+    const bars = o.tracks.map(t=>`<i style="background:${TRACK[t.type].color};width:${t.principal/total*100}%"></i>`).join('');
+    const card = el('div','ocard'+(win?' win':''));
+    card.innerHTML = `<div class="oh"><span class="bn he">${o.bank.replace(' בעמ','')}</span>${win?'<span class="win-tag">BEST VALUE</span>':''}</div>
+      <div class="obars">${bars}</div>
+      <div class="ol"><span>monthly</span><b>${nis(o.monthly)}</b></div>
+      <div class="ol"><span>30-yr payback</span><b>${nis(o.payback)}</b></div>
+      <div class="ol"><span>loan amount</span><b>${nis(o.amount)}</b></div>
+      <div class="ol"><span>origination fee</span><b>${nis(o.fees)}</b></div>`;
+    oc.appendChild(card);
+  });
+  // comparison table
+  const rows = [
+    ['loan amount', o=>o.amount, 'max', nis],
+    ['monthly payment', o=>o.monthly, 'min', nis],
+    ['30-yr total payback', o=>o.payback, 'min', nis],
+    ['origination fee', o=>o.fees, 'min', nis],
+    ['prime rate', o=>summarize(o).prime, 'min', pct],
+    ['fixed rate', o=>summarize(o).fixed, 'min', pct],
+    ['variable rate', o=>summarize(o).adjusted, 'min', pct],
+  ];
+  let html = `<table class="cmp-table"><thead><tr><th class="metric">metric</th>`;
+  offers.forEach(o=> html += `<th><div class="bank-h"><span class="he">${o.bank.replace(' בעמ','')}</span><span class="en">${o.short}</span></div></th>`);
+  html += `</tr></thead><tbody>`;
+  rows.forEach(([label,acc,dir,fmt])=>{
+    const vals = offers.map(acc);
+    const valid = vals.filter(v=>v!=null);
+    let best = null;
+    if(offers.length>1 && valid.length) best = dir==='min'?Math.min(...valid):Math.max(...valid);
+    html += `<tr><th>${label}</th>`;
+    vals.forEach(v=>{
+      const isBest = best!=null && v===best;
+      html += `<td class="${isBest?'best':''}">${v==null?'<span style="color:var(--faint)">—</span>':fmt(v)}</td>`;
+    });
+    html += `</tr>`;
+  });
+  html += `</tbody></table>`;
+  $('#cmpTableWrap').innerHTML = html;
+}
+
+/* ============================================================
+   ARCHITECTURE + STACK + TIMELINE
+   ============================================================ */
+(function(){
+  const wrap = $('#archLayers');
+  ARCH.forEach(l=>{
+    const row = el('div','layer'+(l.legacy?' legacy':''));
+    const comps = l.comps.map(([n,c])=>`<span class="comp"><span class="d" style="background:${c}"></span>${n}</span>`).join('');
+    row.innerHTML = `<div class="lname">${l.name}<span class="sub">${l.sub}</span></div><div class="comps">${comps}</div>`;
+    wrap.appendChild(row);
+  });
+})();
+(function(){
+  const wrap = $('#stackGrid');
+  STACK.forEach(col=>{
+    const c = el('div','scol');
+    let items = col.items.map(([n,v,dim])=>`<div class="item ${dim?'dim':''}"><span class="nm">${n}</span><span class="vr">${v}</span></div>`).join('');
+    c.innerHTML = `<div class="sh">${col.h}</div>${items}`;
+    wrap.appendChild(c);
+  });
+})();
+function renderCommits(id, list){
+  const wrap = $(id);
+  list.forEach(([type,msg,time])=>{
+    const c = el('div','commit '+type);
+    c.innerHTML = `<div class="g"><span class="cd"></span></div><div class="cx"><div class="ct"><span class="cty">${type}</span>${msg}</div><div class="time">${time}</div></div>`;
+    wrap.appendChild(c);
+  });
+}
+renderCommits('#act1', ACT1);
+renderCommits('#act2', ACT2);
+
+/* ============================================================
+   COUNT-UPS, REVEAL, SCROLLSPY
+   ============================================================ */
+function countUp(node){
+  const to=+node.dataset.to; const t0=performance.now(), dur=1100;
+  function tick(now){ const k=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-k,3); node.textContent=Math.round(to*e); if(k<1)requestAnimationFrame(tick);} requestAnimationFrame(tick);
+}
+const io = new IntersectionObserver((ents)=>{
+  ents.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); if(e.target.classList.contains('reveal')) io.unobserve(e.target);} });
+},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(n=>io.observe(n));
+const cio = new IntersectionObserver((ents)=>{ents.forEach(e=>{if(e.isIntersecting){countUp(e.target);cio.unobserve(e.target);}})},{threshold:.6});
+document.querySelectorAll('.count').forEach(n=>cio.observe(n));
+
+// scrollspy — top nav + dot nav
+const SECTIONS = ['top','problem','pipeline','parser','engine','compare','architecture','identity','story','principles','stack'];
+const LABELS = {top:'Top',problem:'Problem',pipeline:'Pipeline',parser:'Parser',engine:'Engine',compare:'Compare',architecture:'Architecture',identity:'Identity',story:'Build story',principles:'Principles',stack:'Stack'};
+(function(){
+  const dn = $('#dotnav');
+  SECTIONS.forEach(id=>{
+    const b = el('button','',`<span>${LABELS[id]}</span>`);
+    b.dataset.id=id; b.addEventListener('click',()=>document.getElementById(id).scrollIntoView({behavior:'smooth'}));
+    dn.appendChild(b);
+  });
+})();
+const spy = new IntersectionObserver((ents)=>{
+  ents.forEach(e=>{
+    if(e.isIntersecting){
+      const id=e.target.id;
+      document.querySelectorAll('.dotnav button').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
+      document.querySelectorAll('.topnav a').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));
+    }
+  });
+},{rootMargin:'-45% 0px -50% 0px'});
+SECTIONS.forEach(id=>{const n=document.getElementById(id); if(n)spy.observe(n);});
+
+/* ============================================================
+   IDENTITY RESOLVER (interactive)
+   ============================================================ */
+const RESFILES = [
+  { file:'mortgage exmp2', bank:'מזרחי טפחות', name:'משה כהן', win:2, match:'moshe_cohen',
+    land:{kind:'customer', label:'משה כהן', sub:'grouped under the registered customer — its background travels with it'} },
+  { file:'scan_no_name.pdf', bank:'מזרחי טפחות', name:'(blank — parser found none)', win:1, match:null,
+    land:{kind:'customer', label:'משה כהן', sub:'the broker matched it explicitly — the assignment wins over any name guess'} },
+  { file:'mortgage examp 5.docx', bank:'דיסקונט', name:'"__________________"', win:3, match:null,
+    land:{kind:'tray', label:'_needs_matching', sub:'no assignment, no registry match → it waits for the broker to match it'} },
+];
+(function(){
+  const wrap = $('#resFiles');
+  RESFILES.forEach((f,i)=>{
+    const b = el('button','res-file'+(i===0?' active':''));
+    b.innerHTML = `<div class="rf-file">${f.file}</div><div class="rf-sub">${f.bank} · parsed name: <span class="he">${f.name}</span></div>`;
+    b.addEventListener('click',()=>selectRes(i));
+    wrap.appendChild(b);
+  });
+  selectRes(0);
+})();
+function selectRes(i){
+  const f = RESFILES[i];
+  document.querySelectorAll('.res-file').forEach((n,k)=>n.classList.toggle('active',k===i));
+  const rules = [
+    { t:'Explicit file → customer assignment?', pass:'✓ assignment found → wins immediately', no:'✗ no assignment on file' },
+    { t:'Name matches a registered customer?',  pass:`✓ EXACT match → ${f.match}`,           no:'✗ no registered customer by that name' },
+    { t:'Otherwise → the needs-matching tray',  pass:'✓ lands in _needs_matching',            no:'' },
+  ];
+  let html = '';
+  rules.forEach((r,idx)=>{
+    let cls, rr;
+    if (idx === f.win-1)      { cls='pass'; rr=r.pass; }
+    else if (idx < f.win-1)   { cls='no';   rr=r.no; }
+    else                      { cls='dim';  rr='(not reached)'; }
+    html += `<div class="rule ${cls}"><div class="rnum">${idx+1}</div><div class="rtxt"><div class="rt">${r.t}</div><div class="rr">${rr}</div></div></div>`;
+  });
+  const L = f.land;
+  html += `<div class="res-land ${L.kind}"><span class="ri">${L.kind==='customer'?'👤':'📥'}</span><div><div class="rl ${L.kind==='customer'?'he':'mono'}">${L.label}</div><div class="rs">${L.sub}</div></div></div>`;
+  $('#resFlow').innerHTML = html;
+}
+
+/* init */
+computeEng();
+renderCompare();
+</script>
+</body>
+</html>
